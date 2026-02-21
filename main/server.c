@@ -1,6 +1,8 @@
 #include "esp_wifi.h"
 #include "esp_event.h"
 #include "nvs_flash.h"
+#include "esp_http_server.h"
+#include "esp_netif.h"
 #include <string.h>
 
 void wifi_init_AP(){
@@ -23,27 +25,78 @@ void wifi_init_AP(){
     esp_wifi_set_config(WIFI_IF_AP, &wifi_config);
 }
 
+//Function used to respond to a http request
+esp_err_t mi_handler(httpd_req_t *req){
+        //Code for responding with an HTML (TBD)
+        /*FILE* file = fopen("webpage.html", "r");
+        char buffer[1024];
+        size_t n = fread(buffer, 1, sizeof(buffer), file);
+        buffer[1024] = '\0';
+        fclose(file);
+        */
+        httpd_resp_send(req, "HELLO WORLD FROM ESP32!!", HTTPD_RESP_USE_STRLEN);
+        return ESP_OK;
+}
+//Function to start a web server under the default URL (192.168.4.1)
+httpd_handle_t start_webserver(void){
+httpd_config_t config = HTTPD_DEFAULT_CONFIG();
+
+httpd_handle_t server = NULL;
+//Defining both get and post method
+httpd_uri_t uri_get = {
+    .uri = "/hello_world",
+    .handler = mi_handler,
+    .method = HTTP_GET,
+    .user_ctx = NULL
+};
+
+httpd_uri_t uri_post = {
+    .uri = "/post",
+    .handler = mi_handler,
+    .method = HTTP_POST,
+    .user_ctx = NULL
+};
+
+if (httpd_start(&server, &config) == ESP_OK) {
+// Register URI handlers
+         httpd_register_uri_handler(server, &uri_get);
+         httpd_register_uri_handler(server, &uri_post);
+     }
+// If server failed to start, handle will be NULL
+return server;
+}
+
 //The function just prints if a device is connected or disconnected to the ESP32 AP
 void run_on_event(void* handler_arg, esp_event_base_t base, int32_t id, void* event_data)
 {
    if(id == WIFI_EVENT_AP_STACONNECTED){
-    printf("DEVICE CONNECTED\n");
+
+    wifi_event_ap_staconnected_t* data = (wifi_event_ap_staconnected_t*)event_data;
+
+    printf("DEVICE %d CONNECTED\n", data->aid);
    }else if(id == WIFI_EVENT_AP_STADISCONNECTED){
-    printf("DEVICE DISCONNECTED\n");
+    wifi_event_ap_stadisconnected_t* data = (wifi_event_ap_stadisconnected_t*)event_data;
+    printf("DEVICE %d DISCONNECTED\n", data->aid);
    }
 }
+
 
 void app_main(void){
     // This activate non-volatile storage, which allows the ESP32 to storage information that will remain in memory despite getting turned off
     //Useful for saving some configuration such as wifi parameters
     esp_err_t ret = nvs_flash_init();
+    //Starting netif which is used to "manage" the tcp/ip part of the ESP32
+    esp_netif_init();
+    esp_event_loop_create_default();
+    esp_netif_create_default_wifi_ap();
+
     if (ret == ESP_ERR_NVS_NO_FREE_PAGES || ret == ESP_ERR_NVS_NEW_VERSION_FOUND) {
         nvs_flash_erase();
         nvs_flash_init();
     }
 
     //An event loop is created to be inserted into a handler that will "handle" the wifi events
-    esp_event_loop_create_default();
+    
     esp_event_handler_register(WIFI_EVENT, ESP_EVENT_ANY_ID, run_on_event, NULL);
 
     // The FIRST thing you must do is initialize the wifi, then use your configuration, but without this step the network will NOT start
@@ -52,4 +105,5 @@ void app_main(void){
 
     wifi_init_AP();
     esp_wifi_start();
+    start_webserver();
 }

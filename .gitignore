@@ -2,4 +2,7 @@ testing.c
 build/
 .vscode/
 sdkconfig
+sdkconfig.old
 Preliminar_Documentation.txt
+testing
+assets/
