@@ -3,7 +3,12 @@
 #include "nvs_flash.h"
 #include "esp_http_server.h"
 #include "esp_netif.h"
+#include "esp_spiffs.h"
+#include "esp_log.h"
+
 #include <string.h>
+
+static const char *TAG = "example";
 
 void wifi_init_AP(){
 
@@ -24,17 +29,43 @@ void wifi_init_AP(){
 
     esp_wifi_set_config(WIFI_IF_AP, &wifi_config);
 }
+//Method for initating spiffs, used to flash files into the storage of the ESP32
+void init_spiffs(void)
+{
+    esp_vfs_spiffs_conf_t conf = {
+        .base_path = "/spiffs",
+        .partition_label = NULL,
+        .max_files = 5,
+        .format_if_mount_failed = true
+    };
+
+    esp_err_t ret = esp_vfs_spiffs_register(&conf);
+
+    if (ret != ESP_OK) {
+        ESP_LOGE(TAG, "Error mounting SPIFFS");
+    } else {
+        ESP_LOGI(TAG, "SPIFFS mounted correctly");
+    }
+}
 
 //Function used to respond to a http request
 esp_err_t mi_handler(httpd_req_t *req){
-        //Code for responding with an HTML (TBD)
-        /*FILE* file = fopen("webpage.html", "r");
+        //Code for responding with an HTML, the HTML file is flashed into the ESP32 using spiffs
+        FILE* file = fopen("/spiffs/web.html", "r");
+
+        if (file == NULL) {
+        ESP_LOGE(TAG, "Failed to open web.html");
+        return ESP_ERR_ESP_NETIF_BASE;
+        }else{
+
         char buffer[1024];
-        size_t n = fread(buffer, 1, sizeof(buffer), file);
-        buffer[1024] = '\0';
+        size_t read_bytes = fread(buffer, 1, sizeof(buffer)-1, file);
+        buffer[read_bytes] = '\0';
+
         fclose(file);
-        */
-        httpd_resp_send(req, "HELLO WORLD FROM ESP32!!", HTTPD_RESP_USE_STRLEN);
+        httpd_resp_send(req, buffer, HTTPD_RESP_USE_STRLEN);
+
+        }
         return ESP_OK;
 }
 //Function to start a web server under the default URL (192.168.4.1)
@@ -74,9 +105,12 @@ void run_on_event(void* handler_arg, esp_event_base_t base, int32_t id, void* ev
     wifi_event_ap_staconnected_t* data = (wifi_event_ap_staconnected_t*)event_data;
 
     printf("DEVICE %d CONNECTED\n", data->aid);
+
    }else if(id == WIFI_EVENT_AP_STADISCONNECTED){
+
     wifi_event_ap_stadisconnected_t* data = (wifi_event_ap_stadisconnected_t*)event_data;
     printf("DEVICE %d DISCONNECTED\n", data->aid);
+
    }
 }
 
@@ -85,8 +119,13 @@ void app_main(void){
     // This activate non-volatile storage, which allows the ESP32 to storage information that will remain in memory despite getting turned off
     //Useful for saving some configuration such as wifi parameters
     esp_err_t ret = nvs_flash_init();
+
     //Starting netif which is used to "manage" the tcp/ip part of the ESP32
     esp_netif_init();
+
+    //Starting spiffs, necessary for accesing and uploading files into the ESP32
+    init_spiffs();
+    
     esp_event_loop_create_default();
     esp_netif_create_default_wifi_ap();
 

@@ -1,0 +1,51 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>ESP32 Test Page</title>
+<style>
+body{
+    font-family: Arial, sans-serif;
+    background-color:#f2f2f2;
+    text-align:center;
+    margin-top:50px;
+}
+
+h1{
+    color:#333;
+}
+
+button{
+    padding:10px 20px;
+    font-size:16px;
+    background-color:#007BFF;
+    color:white;
+    border:none;
+    border-radius:5px;
+    cursor:pointer;
+}
+
+button:hover{
+    background-color:#0056b3;
+}
+</style>
+</head>
+
+<body>
+
+<h1>ESP32 Web Server</h1>
+
+<p>If you can see this page, the server is working correctly.</p>
+
+<button onclick="test()">Click me</button>
+
+<p id="result"></p>
+
+<script>
+function test(){
+    document.getElementById("result").innerHTML = "Button clicked, JavaScript working.";
+}
+</script>
+
+</body>
+</html>
